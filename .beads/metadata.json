@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "remote_claude_chat",
+  "project_id": "5d08b8b8-a2ab-4e26-9df5-0c9f286cda1d"
+}

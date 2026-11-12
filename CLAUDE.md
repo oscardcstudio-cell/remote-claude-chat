@@ -9,3 +9,6 @@ Package partagé (relais Express + worker local + widget). Consommé uniquement 
 - Un consommateur qui bump doit forcer le tag explicite (`npm i github:...#vX.Y.Z`) et vérifier la ligne `resolved` du lockfile : sinon il garde l'ancien SHA.
 - Le confinement (`confine: true`) est léger, pas un sandbox : ne jamais exposer une URL publique sans confinement externe (cf. README §Sécurité).
 - Backlog sécurité ouvert : [SECURITY-BACKLOG.md](SECURITY-BACKLOG.md). Carte des fichiers : [llms.txt](llms.txt).
+
+## Tâches = Beads
+Les tâches restantes vivent dans Beads (`bd ready`, `bd list`), pas dans un fichier de notes. Une tâche finie : `bd close <id>`.

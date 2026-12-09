@@ -91,8 +91,9 @@ export function createChatRelayRouter(opts) {
         projectId = req.headers["x-project-id"];
         if (!projectId) return res.status(400).json({ error: "x-project-id requis (agent cible)." });
         // Allow-list opt-in : un token "personne" peut restreindre les agents joignables.
-        // Absente (legacy) → tous projets permis (rétro-compat). Présente → membership obligatoire.
-        if (Array.isArray(desc.allowList) && desc.allowList.length && !desc.allowList.includes(String(projectId)))
+        // Absente (legacy, null) → tous projets permis (rétro-compat). Présente → membership obligatoire,
+        // y compris une liste VIDE (= aucun agent joignable, fail-closed — jamais lue comme "tout").
+        if (Array.isArray(desc.allowList) && !desc.allowList.includes(String(projectId)))
           return res.status(403).json({ error: "Projet non autorisé pour ce token." });
       }
       req.rcc = { projectId: String(projectId), tokenId: desc.id, dailyCap: desc.dailyCap ?? null };

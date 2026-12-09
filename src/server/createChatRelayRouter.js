@@ -31,7 +31,7 @@
  * @param {Object} opts
  * @param {Store}  opts.store
  * @param {string} [opts.workerToken]  secret worker↔relais (sinon process.env.WORKER_TOKEN)
- * @param {boolean}[opts.devBypass]    bypass auth en dev local (défaut: NODE_ENV !== 'production')
+ * @param {boolean}[opts.devBypass]    bypass auth en dev local (défaut: RCC_DEV_BYPASS === '1', opt-in explicite)
  * @param {string} [opts.apiBase]      préfixe surface pote (défaut '/api/chat')
  * @param {string} [opts.workerBase]   préfixe surface worker (défaut '/_worker')
  * @param {number} [opts.maxReplyBytes] limite body worker reply (défaut 2 Mo)

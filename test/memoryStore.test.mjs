@@ -130,6 +130,26 @@ test("reply: reply null/undefined → bulle assistant vide (pas de crash)", asyn
   assert.equal(s._messages.find((x) => x.id === m.id).status, "done");
 });
 
+test("reply: 2e reply sur le même id (redelivery) → ignoré, une seule bulle assistant", async () => {
+  const s = createMemoryStore();
+  const m = await s.enqueueUserMessage({ projectId: "p", convId: "c", accessTokenId: "tk", content: "q" });
+  await s.reply({ id: m.id, projectId: "p", convId: "c", reply: "première" });
+  await s.reply({ id: m.id, projectId: "p", convId: "c", error: "tardive" });
+  const asst = s._messages.filter((x) => x.role === "assistant");
+  assert.equal(asst.length, 1, "pas de bulle en double");
+  assert.equal(asst[0].content, "première");
+  assert.equal(s._messages.find((x) => x.id === m.id).status, "done", "statut clos non réécrit");
+});
+
+test("reply: projectId/convId du body divergents → bulle ancrée sur la conversation d'origine", async () => {
+  const s = createMemoryStore();
+  const m = await s.enqueueUserMessage({ projectId: "p", convId: "c", accessTokenId: "tk", content: "q" });
+  await s.reply({ id: m.id, projectId: "autre", convId: "ailleurs", reply: "r" });
+  const asst = s._messages.find((x) => x.role === "assistant");
+  assert.equal(asst.projectId, "p");
+  assert.equal(asst.convId, "c");
+});
+
 test("listConversation: scope strict projet+conv + ordre chronologique", async () => {
   const s = createMemoryStore();
   const a = await s.enqueueUserMessage({ projectId: "p", convId: "c", accessTokenId: "tk", content: "a" });

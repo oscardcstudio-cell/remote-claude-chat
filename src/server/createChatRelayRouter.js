@@ -23,7 +23,8 @@
  * @property {(a:{projectIds:string[]})=>Promise<{id:string,projectId:string,convId:string,content:string}|null>} pollNext
  *           Le + ancien message user `queued` PARMI ces projets → passe `delivered` (atomique). null si vide.
  * @property {(a:{id:string,projectId:string,convId:string,reply?:string,error?:string,costUsd?:number})=>Promise<void>} reply
- *           Clôt le message (done|error) + insère la réponse assistant.
+ *           Clôt le message (done|error) + insère la réponse assistant, ancrée sur projet+conversation
+ *           de la ligne d'origine. Idempotent : id inconnu ou message déjà clos → no-op.
  * @property {(a:{projectId?:string,convId?:string,action:string,detail?:object})=>Promise<void>} audit
  *           Trace un event. No-op autorisé si le consumer audite ailleurs.
  *

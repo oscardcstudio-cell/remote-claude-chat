@@ -10,7 +10,7 @@
  * @param {object} [opts.tableNames]  noms SQL bruts pour le poll atomique
  *                 (défaut { messages:'remote_chat_messages' }). À surcharger si vous mappez sur vos propres tables.
  */
-import { sql, eq, and, asc, gte } from "drizzle-orm";
+import { sql, eq, and, asc, gte, inArray } from "drizzle-orm";
 import { remoteChatMessages, remoteChatTokens, remoteChatEvents } from "../../schema/schema.js";
 
 export function createDrizzlePgStore({ db, tables, tableNames } = {}) {
@@ -81,14 +81,20 @@ export function createDrizzlePgStore({ db, tables, tableNames } = {}) {
       return rowsOf(res).length;
     },
 
-    async reply({ id, projectId, convId, reply, error, costUsd }) {
-      if (error) {
-        await db.update(T.messages).set({ status: "error", error: String(error), costUsd: costUsd ?? null }).where(eq(T.messages.id, id));
-      } else {
-        await db.update(T.messages).set({ status: "done", costUsd: costUsd ?? null }).where(eq(T.messages.id, id));
-      }
+    // Clôt UNIQUEMENT un message user encore ouvert (queued|delivered), en une requête conditionnelle :
+    // id inconnu ou déjà clos (redelivery après requeueStale, reply rejoué) → aucune ligne touchée →
+    // pas de bulle assistant (ni orpheline ni en double). La bulle est ancrée sur projet+conversation
+    // de la ligne d'origine (RETURNING), jamais sur ceux du body.
+    async reply({ id, reply, error, costUsd }) {
+      const set = error
+        ? { status: "error", error: String(error), costUsd: costUsd ?? null }
+        : { status: "done", costUsd: costUsd ?? null };
+      const [orig] = await db.update(T.messages).set(set)
+        .where(and(eq(T.messages.id, id), eq(T.messages.role, "user"), inArray(T.messages.status, ["queued", "delivered"])))
+        .returning({ projectId: T.messages.projectId, convId: T.messages.convId });
+      if (!orig) return;
       await db.insert(T.messages).values({
-        projectId, convId, role: "assistant",
+        projectId: orig.projectId, convId: orig.convId, role: "assistant",
         content: error ? `⚠ Erreur d'exécution : ${String(error)}` : (reply ?? "").toString(),
         status: "done", costUsd: costUsd ?? null,
       });

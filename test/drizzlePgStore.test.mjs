@@ -84,6 +84,38 @@ test("reply ok → done + bulle assistant dans la conversation", async () => {
   await client.close();
 });
 
+test("reply: id inconnu → no-op (pas de bulle assistant orpheline)", async () => {
+  const { client, store } = await fresh();
+  await store.reply({ id: "00000000-0000-0000-0000-000000000000", projectId: "p", convId: "c", reply: "fantôme" });
+  assert.equal((await rows(client, "SELECT id FROM remote_chat_messages")).length, 0);
+  await client.close();
+});
+
+test("reply: 2e reply sur le même id (redelivery) → ignoré, une seule bulle assistant", async () => {
+  const { client, store } = await fresh();
+  const m = await store.enqueueUserMessage({ projectId: "p", convId: "c", accessTokenId: null, content: "q" });
+  await store.pollNext({ projectIds: ["p"] });
+  await store.reply({ id: m.id, projectId: "p", convId: "c", reply: "première" });
+  await store.reply({ id: m.id, projectId: "p", convId: "c", error: "tardive" });
+  const conv = await store.listConversation({ projectId: "p", convId: "c" });
+  assert.equal(conv.filter((x) => x.role === "assistant").length, 1, "pas de bulle en double");
+  assert.equal(conv[0].status, "done", "statut clos non réécrit");
+  assert.equal(conv[0].error, null);
+  await client.close();
+});
+
+test("reply: projectId omis ou divergent → bulle ancrée sur la conversation d'origine", async () => {
+  const { client, store } = await fresh();
+  const a = await store.enqueueUserMessage({ projectId: "p", convId: "c", accessTokenId: null, content: "q1" });
+  const b = await store.enqueueUserMessage({ projectId: "p", convId: "c", accessTokenId: null, content: "q2" });
+  await store.reply({ id: a.id, convId: "c", reply: "sans projectId" }); // NOT NULL project_id : ne doit pas planter
+  await store.reply({ id: b.id, projectId: "autre", convId: "ailleurs", reply: "divergent" });
+  const conv = await store.listConversation({ projectId: "p", convId: "c" });
+  assert.deepEqual(conv.filter((x) => x.role === "assistant").map((x) => x.content).sort(), ["divergent", "sans projectId"]);
+  assert.equal((await rows(client, "SELECT id FROM remote_chat_messages WHERE project_id <> 'p'")).length, 0);
+  await client.close();
+});
+
 test("countTodayByToken + audit", async () => {
   const { client, store } = await fresh();
   const [t] = await rows(client, "INSERT INTO remote_chat_tokens (token, project_id) VALUES ('t', 'p') RETURNING id");

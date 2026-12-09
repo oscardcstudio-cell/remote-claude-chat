@@ -18,5 +18,5 @@
 
 ## Points non-évidents (gotchas)
 - Le relais ne porte jamais de clé ni d'exec ; seul le worker (PC d'Oscar) exécute.
-- `npm test` a besoin d'`express` (devDependency) : il n'y a pas de node_modules versionné.
+- `npm test` a besoin des devDependencies (`express`, et `drizzle-orm` + `@electric-sql/pglite` pour tester le store Postgres en process) : il n'y a pas de node_modules versionné.
 - Le glob des suites est entre guillemets doubles échappés dans `package.json` pour fonctionner sous cmd et sh.

@@ -56,12 +56,17 @@ export function createMemoryStore({ tokens = [] } = {}) {
       return n;
     },
 
-    async reply({ id, projectId, convId, reply, error, costUsd }) {
-      const orig = messages.find((m) => m.id === id);
+    // Clôt UNIQUEMENT un message user encore ouvert (queued|delivered) : un 2e reply sur le même id
+    // (redelivery après requeueStale, reply réseau rejoué) est ignoré → pas de bulle en double ni de
+    // statut clos réécrit. La bulle assistant est ancrée sur projet+conversation de la ligne d'origine,
+    // jamais sur ceux du body (sinon un reply pourrait atterrir dans une autre conversation).
+    async reply({ id, reply, error, costUsd }) {
+      const orig = messages.find((m) => m.id === id && m.role === "user");
       if (!orig) return; // id inconnu → ne pas insérer un message assistant orphelin (statut incohérent)
+      if (orig.status !== "queued" && orig.status !== "delivered") return; // déjà clos → idempotent
       orig.status = error ? "error" : "done"; if (error) orig.error = String(error); if (costUsd != null) orig.costUsd = costUsd;
       messages.push({
-        id: uid(), projectId: projectId ?? orig.projectId, convId, accessTokenId: null, role: "assistant",
+        id: uid(), projectId: orig.projectId, convId: orig.convId, accessTokenId: null, role: "assistant",
         content: error ? `⚠ Erreur d'exécution : ${String(error)}` : (reply ?? "").toString(),
         status: "done", error: null, costUsd: costUsd ?? null, createdAt: new Date(),
       });

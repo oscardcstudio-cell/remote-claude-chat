@@ -222,6 +222,18 @@ test("pote: token '*' avec allow-list → projet hors-liste = 403", async () => 
   } finally { await srv.close(); }
 });
 
+test("pote: token '*' avec allow-list VIDE → tout projet refusé (403, fail-closed)", async () => {
+  const { store, workerToken } = makeEnv([{ token: "tok-star", projectId: "*", allowList: [] }]);
+  const srv = await mountServer({ store, workerToken });
+  try {
+    const r = await srv.req("POST", "/api/chat/c1/message", {
+      headers: { "x-access-token": "tok-star", "x-project-id": "mecene" }, body: { content: "ko" },
+    });
+    assert.equal(r.status, 403);
+    assert.equal(store._messages.length, 0, "rien empilé");
+  } finally { await srv.close(); }
+});
+
 // ── Surface WORKER : auth WORKER_TOKEN ───────────────────────────────────────────
 test("worker: WORKER_TOKEN absent → 503 (worker désactivé)", async () => {
   const { store } = makeEnv();

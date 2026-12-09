@@ -23,14 +23,15 @@
  * @property {(a:{projectIds:string[]})=>Promise<{id:string,projectId:string,convId:string,content:string}|null>} pollNext
  *           Le + ancien message user `queued` PARMI ces projets → passe `delivered` (atomique). null si vide.
  * @property {(a:{id:string,projectId:string,convId:string,reply?:string,error?:string,costUsd?:number})=>Promise<void>} reply
- *           Clôt le message (done|error) + insère la réponse assistant.
+ *           Clôt le message (done|error) + insère la réponse assistant, ancrée sur projet+conversation
+ *           de la ligne d'origine. Idempotent : id inconnu ou message déjà clos → no-op.
  * @property {(a:{projectId?:string,convId?:string,action:string,detail?:object})=>Promise<void>} audit
  *           Trace un event. No-op autorisé si le consumer audite ailleurs.
  *
  * @param {Object} opts
  * @param {Store}  opts.store
  * @param {string} [opts.workerToken]  secret worker↔relais (sinon process.env.WORKER_TOKEN)
- * @param {boolean}[opts.devBypass]    bypass auth en dev local (défaut: NODE_ENV !== 'production')
+ * @param {boolean}[opts.devBypass]    bypass auth en dev local (défaut: RCC_DEV_BYPASS === '1', opt-in explicite)
  * @param {string} [opts.apiBase]      préfixe surface pote (défaut '/api/chat')
  * @param {string} [opts.workerBase]   préfixe surface worker (défaut '/_worker')
  * @param {number} [opts.maxReplyBytes] limite body worker reply (défaut 2 Mo)
@@ -90,8 +91,9 @@ export function createChatRelayRouter(opts) {
         projectId = req.headers["x-project-id"];
         if (!projectId) return res.status(400).json({ error: "x-project-id requis (agent cible)." });
         // Allow-list opt-in : un token "personne" peut restreindre les agents joignables.
-        // Absente (legacy) → tous projets permis (rétro-compat). Présente → membership obligatoire.
-        if (Array.isArray(desc.allowList) && desc.allowList.length && !desc.allowList.includes(String(projectId)))
+        // Absente (legacy, null) → tous projets permis (rétro-compat). Présente → membership obligatoire,
+        // y compris une liste VIDE (= aucun agent joignable, fail-closed — jamais lue comme "tout").
+        if (Array.isArray(desc.allowList) && !desc.allowList.includes(String(projectId)))
           return res.status(403).json({ error: "Projet non autorisé pour ce token." });
       }
       req.rcc = { projectId: String(projectId), tokenId: desc.id, dailyCap: desc.dailyCap ?? null };

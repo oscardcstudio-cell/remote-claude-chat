@@ -62,6 +62,8 @@
     "multi-project"
   ],
   "devDependencies": {
+    "@electric-sql/pglite": "^0.3.16",
+    "drizzle-orm": "^0.45.4",
     "express": "^5.2.1"
   }
 }
